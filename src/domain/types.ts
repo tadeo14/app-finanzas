@@ -71,6 +71,8 @@ export interface CardPurchase {
   firstPeriodOverride?: string;
   isRefund: boolean;
   recurringId?: string;
+  /** Lote de importación desde un CSV: permite deshacer toda la importación junta. */
+  importId?: string;
 }
 
 export interface Installment {

@@ -57,7 +57,7 @@ const RULES: Record<BackupTable, Record<string, Check>> = {
   statements: { cardId: isStr, period: isPeriod, closingDate: isDate, dueDate: isDate },
   cardPurchases: {
     cardId: isStr, date: isDate, categoryId: isStr, currency, installments: int(1, 120), amountMode: oneOf('total', 'perInstallment'),
-    totalAmount: isInt, startInstallment: int(1), isRefund: isBool,
+    totalAmount: isInt, startInstallment: int(1), isRefund: isBool, importId: optional(isStr),
   },
   installments: {
     purchaseId: isStr, cardId: isStr, number: int(1), of: int(1), period: isPeriod, amount: isInt, currency, categoryId: isStr,

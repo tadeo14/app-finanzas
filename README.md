@@ -13,7 +13,7 @@ Corre 100 % en el navegador: no hay servidor, ni cuenta, ni costos. Los datos vi
 - **Presupuestos** por categoría (para todos los meses o para uno puntual) con alerta al 80 % y al 100 %.
 - **Reportes**: gastos por categoría con detalle de subcategorías y evolución mensual de ingresos contra gastos.
 - **Recurrentes**: gastos fijos, ingresos y suscripciones (incluso con tarjeta) que se cargan solos al abrir la app.
-- **Importar movimientos** desde un CSV (una planilla o el extracto de tu banco): detecta las columnas, muestra una vista previa con los errores y los que ya existen, y se puede deshacer.
+- **Importar desde un CSV**: movimientos de cuentas (una planilla o el extracto de tu banco) y compras con tarjeta (el resumen del mes o una lista de compras). Detecta las columnas, muestra una vista previa con los errores y lo que ya existe, y se puede deshacer.
 - **Backup**: exportar todo a JSON, importar (con validación completa antes de reemplazar), exportar movimientos a CSV y recordatorio si pasaron más de 15 días.
 - **Modo claro y oscuro** (automático según el dispositivo, o a elección) e **instalable** como app, también sin conexión.
 
@@ -28,6 +28,15 @@ Corre 100 % en el navegador: no hay servidor, ni cuenta, ni costos. Los datos vi
 - **Categorías**: se asocian por nombre (también `Comida > Supermercado`); las que no existen se pueden crear.
 - **Deshacer**: al terminar se puede deshacer toda la importación.
 - No se importan las transferencias ni las cuotas de tarjeta (se cargan desde el botón +). El CSV que exporta la propia app se puede volver a importar.
+
+### Importar compras con tarjeta
+
+*Más → Importar desde CSV → Compras con tarjeta* (o el enlace en *Tarjetas*). Hay dos tipos de archivo:
+
+- **El resumen de un mes**: elegís de qué resumen es y todas las compras caen ahí. Una fila "3/12" entra como la cuota 3 de una compra de 12, así que las cuotas 4 a 12 se generan solas en los meses siguientes. Al terminar, el total del archivo tiene que coincidir con el total de tu resumen (la vista previa lo muestra).
+- **Una lista de compras**: cada compra cae en el resumen que le toca según su fecha y el cierre de la tarjeta; el monto suele ser el total, y las cuotas se reparten solas.
+
+Las columnas son Fecha, Descripción, Cuotas (`3/12`, `3 de 12` o la cantidad de cuotas; si no hay columna se busca en la descripción como `C.03/12`), Monto, Categoría y Moneda. Los montos negativos (o los positivos, si tus compras vienen en negativo) son devoluciones. **Reimportar el resumen del mes siguiente no duplica** las compras en cuotas que ya cargaste: se reconocen por descripción, cantidad de cuotas y monto. Los PDF no se leen.
 
 ## Tus datos
 

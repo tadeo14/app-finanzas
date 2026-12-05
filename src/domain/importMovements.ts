@@ -405,7 +405,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
 
 // ---------- Categorías ----------
 
-function makeCategoryResolver(categories: readonly Category[], create: boolean) {
+export function makeCategoryResolver(categories: readonly Category[], create: boolean) {
   const created: PlanCategory[] = [];
   const createdByKey = new Map<string, PlanCategory>();
   const norm = normalizeText;

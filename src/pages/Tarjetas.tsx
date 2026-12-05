@@ -73,6 +73,9 @@ export default function Tarjetas() {
         </>
       )}
       <PrimaryButton type="button" className="mt-6" onClick={() => setCreating(true)}>Nueva tarjeta</PrimaryButton>
+      {active.length > 0 && (
+        <Link to="/mas/importar?tipo=tarjeta" className="mt-3 block py-2 text-center text-sm text-emerald-400">Importar compras desde un CSV</Link>
+      )}
     </>
   );
 }

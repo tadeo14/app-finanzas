@@ -5,9 +5,10 @@ import { chartColors } from '../components/chartColors';
 import EmptyState from '../components/EmptyState';
 import MonthSelector from '../components/MonthSelector';
 import PageHeader from '../components/PageHeader';
+import { Segmented } from '../components/ui';
 import { formatPeriod, periodOf, today } from '../domain/dates';
 import { formatCompact, formatMoney } from '../domain/money';
-import { entriesForMonth, expensesByCategory, monthlySeries, NO_CATEGORY, sliceRows } from '../domain/reports';
+import { byCategory, entriesForMonth, monthlySeries, NO_CATEGORY, sliceRows } from '../domain/reports';
 import { useCategories } from '../hooks/useData';
 import { useReportSources } from '../hooks/useReport';
 import { useResolvedTheme } from '../theme';
@@ -21,6 +22,7 @@ const caption = 'text-xs uppercase tracking-wide text-slate-400';
 export default function Reportes() {
   const { src, usdRate } = useReportSources();
   const [month, setMonth] = useState(() => periodOf(today()));
+  const [kind, setKind] = useState<Kind>('expense');
 
   if (!src) return null;
   return (
@@ -29,7 +31,15 @@ export default function Reportes() {
       <div className="space-y-3">
         <section className={card}>
           <MonthSelector value={month} onChange={setMonth} />
-          <ExpensesByCategory month={month} usdRate={usdRate} />
+          <div className="mt-3">
+            <Segmented<Kind>
+              value={kind}
+              onChange={setKind}
+              options={[{ value: 'expense', label: 'Gastos' }, { value: 'income', label: 'Ingresos' }]}
+            />
+          </div>
+          {/* key: al cambiar de pestaña el detalle por subcategoría empieza de cero */}
+          <CategoryBreakdown key={kind} kind={kind} month={month} usdRate={usdRate} />
         </section>
         <Evolution endMonth={periodOf(today())} usdRate={usdRate} />
       </div>
@@ -37,7 +47,15 @@ export default function Reportes() {
   );
 }
 
-// ---------- Gastos por categoría (dona + lista con drill-down) ----------
+// ---------- Gastos o ingresos por categoría (dona + lista con drill-down) ----------
+
+type Kind = 'expense' | 'income';
+
+/** Los textos que cambian entre gastos e ingresos. */
+const COPY: Record<Kind, { title: string; drillTitle: (category: string) => string; plural: string; chart: string }> = {
+  expense: { title: 'Gastos por categoría', drillTitle: (category) => `Gastos en ${category}`, plural: 'gastos', chart: 'Gastos' },
+  income: { title: 'Ingresos por categoría', drillTitle: (category) => `Ingresos en ${category}`, plural: 'ingresos', chart: 'Ingresos' },
+};
 
 interface Slice {
   key: string;
@@ -47,7 +65,7 @@ interface Slice {
   drillId?: string;
 }
 
-function ExpensesByCategory({ month, usdRate }: { month: string; usdRate?: number }) {
+function CategoryBreakdown({ kind, month, usdRate }: { kind: Kind; month: string; usdRate?: number }) {
   const { src } = useReportSources();
   const categories = useCategories();
   const [drill, setDrill] = useState<string>();
@@ -55,11 +73,12 @@ function ExpensesByCategory({ month, usdRate }: { month: string; usdRate?: numbe
 
   const model = useMemo(() => {
     if (!src) return null;
-    const { expense } = entriesForMonth(src, month);
-    return expensesByCategory(expense, categories, usdRate);
-  }, [src, month, categories, usdRate]);
+    const entries = entriesForMonth(src, month)[kind];
+    return byCategory(entries, categories, usdRate);
+  }, [src, month, kind, categories, usdRate]);
 
   if (!model) return null;
+  const copy = COPY[kind];
   const byId = new Map(categories.map((c) => [c.id, c]));
   const nameOf = (id: string) => (id === NO_CATEGORY ? 'Sin categoría' : byId.get(id)?.name ?? 'Categoría borrada');
   const iconOf = (id: string) => (id === NO_CATEGORY ? '❔' : byId.get(id)?.icon);
@@ -87,17 +106,17 @@ function ExpensesByCategory({ month, usdRate }: { month: string; usdRate?: numbe
 
   return (
     <div className="mt-4">
-      <h2 className={caption}>{root ? `Gastos en ${nameOf(root.categoryId)}` : 'Gastos por categoría'}</h2>
+      <h2 className={caption}>{root ? copy.drillTitle(nameOf(root.categoryId)) : copy.title}</h2>
 
       {model.skippedUSD && (
         <p className="mt-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">
-          Hay gastos en dólares que no se incluyen. <Link to="/mas/cotizacion" className="underline">Cargá la cotización</Link> para sumarlos.
+          Hay {copy.plural} en dólares que no se incluyen. <Link to="/mas/cotizacion" className="underline">Cargá la cotización</Link> para sumarlos.
         </p>
       )}
 
       {slices.length === 0 ? (
         <div className="mt-3">
-          <EmptyState>No hay gastos en {formatPeriod(month)}.</EmptyState>
+          <EmptyState>No hay {copy.plural} en {formatPeriod(month)}.</EmptyState>
         </div>
       ) : (
         <>
@@ -106,7 +125,7 @@ function ExpensesByCategory({ month, usdRate }: { month: string; usdRate?: numbe
               ‹ Todas las categorías
             </button>
           )}
-          <div className="relative mt-2 h-56" role="img" aria-label={`Gastos de ${formatPeriod(month)} por categoría. Total ${formatMoney(total)}. El detalle está en la lista de abajo.`}>
+          <div className="relative mt-2 h-56" role="img" aria-label={`${copy.chart} de ${formatPeriod(month)} por categoría. Total ${formatMoney(total)}. El detalle está en la lista de abajo.`}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   budgetLevel,
   budgetProgress,
+  byCategory,
   effectiveBudget,
   entriesForMonth,
   expensesByCategory,
@@ -134,6 +135,82 @@ describe('expensesByCategory', () => {
       { id: 'b', name: 'B', kind: 'expense', parentId: 'a' },
     ];
     expect(() => expensesByCategory([{ categoryId: 'a', amount: 1, currency: 'ARS' }], cyclic)).not.toThrow();
+  });
+});
+
+describe('byCategory con ingresos', () => {
+  // Trabajo es una categoría raíz con dos subcategorías; las demás son raíces sin hijos.
+  const incomeCategories: Category[] = [
+    { id: 'trabajo', name: 'Trabajo', kind: 'income' },
+    { id: 'sueldo-i', name: 'Sueldo', kind: 'income', parentId: 'trabajo' },
+    { id: 'freelance', name: 'Freelance', kind: 'income', parentId: 'trabajo' },
+    { id: 'inversiones', name: 'Inversiones', kind: 'income' },
+    { id: 'alquileres', name: 'Alquileres', kind: 'income' },
+  ];
+  const incomes = [
+    tx({ type: 'income', amount: 500_000, categoryId: 'sueldo-i' }),
+    tx({ type: 'income', amount: 120_000, categoryId: 'freelance' }),
+    tx({ type: 'income', amount: 10_000, categoryId: 'trabajo' }), // cargado directo en la raíz
+    tx({ type: 'income', amount: 80_000, categoryId: 'inversiones' }),
+    tx({ type: 'income', amount: 300_000, categoryId: 'alquileres' }),
+    tx({ type: 'income', amount: 5_000 }), // sin categoría
+  ];
+  // ruido que no tiene que aparecer en los ingresos
+  const noise = [
+    tx({ type: 'expense', amount: 999_999, categoryId: 'tec' }),
+    tx({ type: 'transfer', amount: 777, toAccountId: 'usd' }),
+    tx({ type: 'income', amount: 123_456, categoryId: 'alquileres', date: '2026-09-30' }), // otro mes
+  ];
+  const { income } = entriesForMonth(src([...incomes, ...noise]), '2026-10');
+
+  it('toma solo los ingresos del mes: sin gastos, transferencias ni otros meses', () => {
+    expect(income.map((e) => e.amount)).toEqual([500_000, 120_000, 10_000, 80_000, 300_000, 5_000]);
+  });
+
+  it('agrupa por categoría raíz, mayores primero, y calcula el total', () => {
+    const { rows, total, skippedUSD } = byCategory(income, incomeCategories);
+    expect(total).toBe(1_015_000);
+    expect(skippedUSD).toBe(false);
+    expect(rows.map((r) => [r.categoryId, r.amount])).toEqual([
+      ['trabajo', 630_000], // 500.000 + 120.000 + 10.000
+      ['alquileres', 300_000],
+      ['inversiones', 80_000],
+      [NO_CATEGORY, 5_000], // lo que no tiene categoría va al final como "Sin categoría"
+    ]);
+  });
+
+  it('drill-down: la raíz con subcategorías separa lo de cada hija y lo cargado directo', () => {
+    const { rows } = byCategory(income, incomeCategories);
+    const trabajo = rows.find((r) => r.categoryId === 'trabajo')!;
+    expect(trabajo.own).toBe(10_000);
+    expect(trabajo.children).toEqual([
+      { categoryId: 'sueldo-i', amount: 500_000 },
+      { categoryId: 'freelance', amount: 120_000 },
+    ]);
+    // las raíces sin subcategorías no tienen detalle y todo lo suyo es "propio"
+    for (const id of ['alquileres', 'inversiones', NO_CATEGORY]) {
+      const row = rows.find((r) => r.categoryId === id)!;
+      expect(row.children).toEqual([]);
+      expect(row.own).toBe(row.amount);
+    }
+    // el total de cada fila siempre es lo propio más lo de sus hijas
+    for (const row of rows) expect(row.own + row.children.reduce((s, c) => s + c.amount, 0)).toBe(row.amount);
+  });
+
+  it('ingresos en dólares: se suman con cotización y, sin ella, se informa que quedaron afuera', () => {
+    const withUsd = entriesForMonth(src([...incomes, tx({ type: 'income', accountId: 'usd', amount: 100, categoryId: 'inversiones' })]), '2026-10').income;
+    const withoutRate = byCategory(withUsd, incomeCategories);
+    expect(withoutRate.skippedUSD).toBe(true);
+    expect(withoutRate.total).toBe(1_015_000);
+
+    const withRate = byCategory(withUsd, incomeCategories, 1_000);
+    expect(withRate.skippedUSD).toBe(false);
+    expect(withRate.rows.find((r) => r.categoryId === 'inversiones')!.amount).toBe(80_000 + 100_000);
+    expect(withRate.total).toBe(1_115_000);
+  });
+
+  it('expensesByCategory sigue exportado y es la misma función', () => {
+    expect(expensesByCategory).toBe(byCategory);
   });
 });
 

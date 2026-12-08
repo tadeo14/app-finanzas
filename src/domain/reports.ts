@@ -81,8 +81,11 @@ export interface CategoryRow {
   children: { categoryId: string; amount: number }[];
 }
 
-/** Gastos por categoría raíz, con el detalle por subcategoría (drill-down). Mayores primero. */
-export function expensesByCategory(
+/**
+ * Total por categoría raíz de cualquier lista de movimientos (gastos o ingresos), con el detalle por subcategoría
+ * (drill-down). Mayores primero.
+ */
+export function byCategory(
   entries: readonly Entry[],
   categories: readonly Category[],
   usdRate?: number,
@@ -118,6 +121,9 @@ export function expensesByCategory(
   result.sort((a, b) => b.amount - a.amount);
   return { rows: result, total, skippedUSD };
 }
+
+/** Nombre que tenía cuando solo se usaba para gastos; se conserva para no romper a quien lo importe. */
+export const expensesByCategory = byCategory;
 
 /** Para una torta legible: hasta `maxSlices` segmentos; el resto se junta en "Otros". */
 export function sliceRows<T extends { amount: number }>(
